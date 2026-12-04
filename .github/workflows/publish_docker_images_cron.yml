@@ -3,9 +3,6 @@ name: Schedule Build Docker Images For Main Images And Nightly
 on:
   schedule:
     - cron: 30 0 * * *
-  push:
-    branches:
-      - "**"
 env:
   DOCKERHUB_USER_NAME: ${{ secrets.DOCKERHUB_USER_NAME }}
   DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
@@ -21,6 +18,7 @@ jobs:
           - alpine
           - postgres_17
           - postgres_16
+          - postgres_18
           - nightly
     steps:
       - name: Checkout repository

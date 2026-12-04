@@ -1,3 +1,11 @@
+### citus-docker v14.4.0.docker (December 04,2026) ###
+
+* Bump Citus version to 14.4.0, preserving PostgreSQL and HLL/TopN versions
+* Publish PostgreSQL 18 alongside the existing stable variants
+* Keep nightly publication on the daily schedule or explicit manual request,
+  avoiding duplicate publication on branch pushes
+* Restrict manual main/tag builds to the five supported stable variants
+
 ### citus-docker v14.2.0.docker (September 01,2026) ###
 
 * Bump Citus version to 14.2.0

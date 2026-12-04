@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      matrix:
+        image_type: ${{ fromJSON(github.event.inputs.trigger_type == 'nightly' && '["nightly"]' || '["latest","alpine","postgres_17","postgres_16","postgres_18"]') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -51,4 +53,5 @@ jobs:
           --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
           --tag_name "${{ github.event.inputs.tag_name }}" \
           --manual_trigger_type "${{ github.event.inputs.trigger_type }}" \
-          --github_ref "${GITHUB_REF}"
+          --github_ref "${GITHUB_REF}" \
+          --image_type "${{ matrix.image_type }}"
