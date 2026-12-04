@@ -1,3 +1,7 @@
+### citus-docker v14.4.1.docker (December 04,2026) ###
+
+* Bump Citus version to 14.4.1
+
 ### citus-docker v14.2.0.docker (September 01,2026) ###
 
 * Bump Citus version to 14.2.0

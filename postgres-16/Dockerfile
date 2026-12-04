@@ -1,7 +1,7 @@
 # This file is auto generated from it's template,
 # see citusdata/tools/packaging_automation/templates/docker/postgres-16/postgres-16.tmpl.dockerfile.
-FROM postgres:16.14
-ARG VERSION=14.2.0
+FROM postgres:16.16
+ARG VERSION=14.4.1
 LABEL maintainer="Citus Data https://citusdata.com" \
       org.label-schema.name="Citus" \
       org.label-schema.description="Scalable PostgreSQL for multi-tenant and real-time workloads" \
@@ -19,7 +19,7 @@ RUN apt-get update \
        ca-certificates \
        curl \
     && curl -s https://install.citusdata.com/community/deb.sh | bash \
-    && apt-get install -y postgresql-$PG_MAJOR-citus-14.2=$CITUS_VERSION \
+    && apt-get install -y postgresql-$PG_MAJOR-citus-14.4=$CITUS_VERSION \
                           postgresql-$PG_MAJOR-hll=2.19.citus-1 \
                           postgresql-$PG_MAJOR-topn=2.7.0.citus-1 \
     && apt-get purge -y --auto-remove curl \
