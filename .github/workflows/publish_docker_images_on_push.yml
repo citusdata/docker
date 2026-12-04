@@ -19,7 +19,7 @@ jobs:
           - alpine
           - postgres_17
           - postgres_16
-          - postgres_18
+          - nightly
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
