@@ -18,14 +18,17 @@ jobs:
           - latest
           - alpine
           - postgres_17
-          - postgres_16
-          - nightly
+          - postgres_18
+          - postgres_19
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: master
+          ref: ${{ github.ref }}
+
+      - name: Track master for release-tag ancestry checks
+        run: git branch --force master origin/master
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -34,7 +37,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Clone tools branch
-        run: git clone -b v0.8.38 --depth=1 https://github.com/citusdata/tools.git tools
+        run: git clone -b v0.8.41 --depth=1 https://github.com/citusdata/tools.git tools
 
       - name: Install package dependencies
         run: sudo apt-get update && sudo apt install libcurl4-openssl-dev libssl-dev python3-testresources

@@ -24,6 +24,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.trigger_type == 'tags' && inputs.tag_name || github.ref }}
+
+      - name: Track master for release-tag ancestry checks
+        if: inputs.trigger_type == 'tags'
+        run: git branch --force master origin/master
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -32,7 +39,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Clone tools branch
-        run: git clone -b v0.8.38 --depth=1 https://github.com/citusdata/tools.git tools
+        run: git clone -b v0.8.41 --depth=1 https://github.com/citusdata/tools.git tools
 
       - name: Install package dependencies
         run: sudo apt-get update && sudo apt install libcurl4-openssl-dev libssl-dev python3-testresources
@@ -46,9 +53,16 @@ jobs:
       - name: Build and publish docker images
         env:
           DOCKER_BUILD_MULTI_ARCH: "1"
+          TRIGGER_TYPE: ${{ inputs.trigger_type }}
+          TAG_NAME: ${{ inputs.tag_name }}
         run: |
+          publish_ref="${GITHUB_REF}"
+          if [ "${TRIGGER_TYPE}" = tags ]; then
+            test -n "${TAG_NAME}"
+            publish_ref="refs/tags/${TAG_NAME}"
+          fi
           python -m  tools.packaging_automation.publish_docker  \
           --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
-          --tag_name "${{ github.event.inputs.tag_name }}" \
-          --manual_trigger_type "${{ github.event.inputs.trigger_type }}" \
-          --github_ref "${GITHUB_REF}"
+          --tag_name "${TAG_NAME}" \
+          --manual_trigger_type "${TRIGGER_TYPE}" \
+          --github_ref "${publish_ref}"
