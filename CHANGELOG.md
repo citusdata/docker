@@ -1,3 +1,9 @@
+### citus-docker v15.0.0.docker (December 09,2026) ###
+
+* Bump Citus version to 15.0.0 with binary package revision 2
+* Update PostgreSQL variants to 17.12, 18.7 and 19.0; retain the PostgreSQL 18 default
+* Match the Alpine LLVM toolchain to PostgreSQL and install downgrade SQL scripts
+
 ### citus-docker v14.4.1.docker (December 04,2026) ###
 
 * Bump Citus version to 14.4.1

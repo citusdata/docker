@@ -1,7 +1,7 @@
 # This file is auto generated from it's template,
 # see citusdata/tools/packaging_automation/templates/docker/alpine/alpine.tmpl.dockerfile.
 FROM postgres:18.7-alpine
-ARG VERSION=14.4.1
+ARG VERSION=15.0.0
 LABEL maintainer="Citus Data https://citusdata.com" \
       org.label-schema.name="Citus" \
       org.label-schema.description="Scalable PostgreSQL for multi-tenant and real-time workloads" \
@@ -12,7 +12,10 @@ LABEL maintainer="Citus Data https://citusdata.com" \
       org.label-schema.schema-version="1.0"
 
 # Build citus and delete all used libraries. Warning: Libraries installed in this section will be deleted after build completion
-RUN apk add --no-cache \
+RUN LLVM_MAJOR="$(sed -n 's/^CLANG[[:space:]]*=[[:space:]]*.*clang-\([0-9][0-9]*\).*$/\1/p' \
+        "$(pg_config --pgxs | sed 's@/makefiles/pgxs.mk$@/Makefile.global@')")" && \
+    test -n "$LLVM_MAJOR" && \
+    apk add --no-cache \
             --virtual builddeps \
         build-base \
         krb5-dev \
@@ -20,8 +23,8 @@ RUN apk add --no-cache \
         curl-dev \
         openssl-dev \
         ca-certificates \
-        clang21 \
-        llvm21 \
+        "clang${LLVM_MAJOR}" \
+        "llvm${LLVM_MAJOR}" \
         lz4-dev \
         zstd-dev \
         libxslt-dev \
@@ -32,7 +35,7 @@ RUN apk add --no-cache \
     tar xzf "v${VERSION}.tar.gz" && \
     cd "citus-${VERSION}" && \
    ./configure --with-security-flags && \
-    make install && \
+    make install-all && \
     cd .. && \
     rm -rf "citus-${VERSION}" "v${VERSION}.tar.gz" && \
     apk del builddeps
