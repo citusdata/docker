@@ -7,10 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       trigger_type:
-        description: "Type of build which you want to trigger. Allowed values: main, tags, nightly"
+        description: "Type of build to trigger"
+        type: choice
+        options:
+          - main
+          - tags
+          - nightly
         required: true
       tag_name:
-        description: "The tag name on the project repo to be released. It is mandatory if you select the trigger_type as 'tags'"
+        description: "Release tag to build (required when trigger_type is tags)"
+        type: string
         required: false
         default: ""
 
@@ -18,8 +24,22 @@ jobs:
   build_and_publish_images:
     name: Build and publish images
     runs-on: ubuntu-24.04
+    env:
+      TARGET_REF: >-
+        ${{
+          inputs.trigger_type == 'tags' && inputs.tag_name != ''
+          && format('refs/tags/{0}', inputs.tag_name)
+          || github.ref
+        }}
     strategy:
       fail-fast: false
+      matrix:
+        image_type: >-
+          ${{ fromJSON(
+            inputs.trigger_type == 'nightly'
+            && '["nightly"]'
+            || '["latest", "alpine", "postgres_17", "postgres_18", "postgres_19"]'
+          ) }}
     steps:
       - name: Checkout setup-tools wrapper
         uses: actions/checkout@v6
@@ -33,16 +53,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: >-
-            ${{
-              inputs.trigger_type == 'tags' && inputs.tag_name != ''
-              && format('refs/tags/{0}', inputs.tag_name)
-              || github.ref
-            }}
-
-      - name: Track master for release-tag ancestry checks
-        if: inputs.trigger_type == 'tags' && inputs.tag_name != ''
-        run: git branch --force master origin/master
+          ref: ${{ env.TARGET_REF }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -61,14 +72,11 @@ jobs:
           DOCKER_BUILD_MULTI_ARCH: "1"
           TRIGGER_TYPE: ${{ inputs.trigger_type }}
           TAG_NAME: ${{ inputs.tag_name }}
+          IMAGE_TYPE: ${{ matrix.image_type }}
         run: |
-          publish_ref="${GITHUB_REF}"
-          if [ "${TRIGGER_TYPE}" = tags ]; then
-            test -n "${TAG_NAME}"
-            publish_ref="refs/tags/${TAG_NAME}"
-          fi
-          python -m  tools.packaging_automation.publish_docker  \
-          --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
-          --tag_name "${TAG_NAME}" \
-          --manual_trigger_type "${TRIGGER_TYPE}" \
-          --github_ref "${publish_ref}"
+          python -m tools.packaging_automation.publish_docker \
+            --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
+            --tag_name "${TAG_NAME}" \
+            --manual_trigger_type "${TRIGGER_TYPE}" \
+            --github_ref "${TARGET_REF}" \
+            --image_type "${IMAGE_TYPE}"
