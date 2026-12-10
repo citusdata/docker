@@ -26,10 +26,10 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: ${{ inputs.trigger_type == 'tags' && inputs.tag_name || github.ref }}
+          ref: ${{ inputs.trigger_type == 'tags' && inputs.tag_name != '' && format('refs/tags/{0}', inputs.tag_name) || github.ref }}
 
       - name: Track master for release-tag ancestry checks
-        if: inputs.trigger_type == 'tags'
+        if: inputs.trigger_type == 'tags' && inputs.tag_name != ''
         run: git branch --force master origin/master
 
       - name: Set up QEMU

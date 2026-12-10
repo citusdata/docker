@@ -21,8 +21,8 @@ RUN apt-get update \
          curl=* \
     && curl -fsSL https://install.citusdata.com/community/deb.sh | bash \
     && apt-get install -y --no-install-recommends "postgresql-$PG_MAJOR-citus-15.0=$CITUS_VERSION" \
-                                  "postgresql-$PG_MAJOR-hll=2.19.citus-1" \
-                                  "postgresql-$PG_MAJOR-topn=2.7.0.citus-1" \
+                                  "postgresql-$PG_MAJOR-hll=2.21.citus-1" \
+                                  "postgresql-$PG_MAJOR-topn=2.7.1.citus-1" \
     && apt-get purge -y --auto-remove curl \
     && rm -rf /var/lib/apt/lists/*
 

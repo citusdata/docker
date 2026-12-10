@@ -16,12 +16,14 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Build alpine image (native arm64)
+        env:
+          CITUS_VERSION: ${{ inputs.version }}
         run: |
-          BUILD_ARGS=""
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            BUILD_ARGS="--build-arg VERSION=${{ github.event.inputs.version }}"
+          BUILD_ARGS=()
+          if [ -n "${CITUS_VERSION}" ]; then
+            BUILD_ARGS=(--build-arg "VERSION=${CITUS_VERSION}")
           fi
-          docker build -f alpine/Dockerfile $BUILD_ARGS -t citus-smoke:alpine .
+          docker build -f alpine/Dockerfile "${BUILD_ARGS[@]}" -t citus-smoke:alpine .
 
       - name: Assert image architecture is arm64
         run: |
