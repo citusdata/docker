@@ -1,5 +1,5 @@
 # This file is auto generated from it's template,
-# see citusdata/tools/packaging_automation/templates/docker/postgres-19/postgres-19.tmpl.dockerfile.
+# see citusdata/tools/packaging_automation/templates/docker/postgres/postgres.tmpl.dockerfile.
 FROM postgres:19.0
 ARG VERSION=15.0.0
 LABEL maintainer="Citus Data https://citusdata.com" \

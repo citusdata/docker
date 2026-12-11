@@ -1,0 +1,34 @@
+name: Check Rendered Dockerfiles
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  check_dockerfiles:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
+
+      - name: Render Dockerfiles from pkgvars and tools templates
+        run: |
+          python -m tools.packaging_automation.update_docker \
+            --exec_path "${GITHUB_WORKSPACE}" \
+            --render_only
+
+      - name: Fail if committed Dockerfiles differ from rendered output
+        run: |
+          git status --short
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
