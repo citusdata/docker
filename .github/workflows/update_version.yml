@@ -1,63 +1,101 @@
 name: Update Version on Docker Files
 
-env:
-  GH_TOKEN: ${{ secrets.GH_TOKEN }}
-  POSTGRES_VERSION: ${{ github.event.inputs.postgres_version }}
-
 permissions:
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
     inputs:
-      project_version:
-        description: "Version number to be released e.g 10.0.3"
-      microsoft_email:
-        description: "Email to be written on changelogs"
-        default: "ihalatci@microsoft.com"
-      name:
-        description: "Name to be written on changelogs"
-        default: "Ibrahim Halatci"
+      source_tag:
+        description: "Citus source tag to package (e.g. v15.1.0)"
+        type: string
+        required: true
+      package_revision:
+        description: "Debian package revision number"
+        type: number
+        required: false
+        default: 1
+      force_docker:
+        description: >-
+          Also update Docker for a patch release on the current Docker line.
+          Has no effect on older lines or prereleases, which fail.
+        type: boolean
+        default: false
+      changelog_name:
+        description: "Commit author name (defaults to the user who started the run)"
+        type: string
+        required: false
+        default: ""
+      changelog_email:
+        description: "Commit author email (defaults to the user who started the run)"
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: update-docker-version-${{ inputs.source_tag }}
+  cancel-in-progress: false
 
 jobs:
   update_docker_files:
-    name: "Update docker files"
+    name: Update docker files
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
       - name: Generate GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_KEY }}
-          owner: citusdata
+          permission-contents: write
+          permission-pull-requests: write
 
-      - name: Export App token to environment
-        run: |
-          echo "GH_TOKEN=${{ steps.app-token.outputs.token }}" >> "$GITHUB_ENV"
-          echo "GITHUB_TOKEN=${{ steps.app-token.outputs.token }}" >> "$GITHUB_ENV"
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: master
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
-      - name: Install package dependencies
-        run: sudo apt-get update && sudo apt install libcurl4-openssl-dev libssl-dev python3-testresources
-
-      - name: Clone tools branch
-        run: git clone -b v0.8.41 --depth=1 https://github.com/citusdata/tools.git tools
-
-      - name: Set git name and email
-        run: |
-          git config --global user.email "${{ github.event.inputs.microsoft_email }}" && \
-          git config --global user.name "${{ github.event.inputs.name }}"
-
-      - name: Install python requirements
-        run: export PYTHONPATH="$(pwd)/tools" && python -m pip install -r tools/packaging_automation/requirements.txt
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
 
       - name: Update docker files
+        id: update-docker
+        env:
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          PACKAGE_REVISION: ${{ inputs.package_revision }}
+          FORCE_DOCKER: ${{ inputs.force_docker }}
         run: |
           python -m tools.packaging_automation.update_docker \
-          --prj_ver ${{ github.event.inputs.project_version }} \
-          --gh_token "${GH_TOKEN}" \
-          --pipeline \
-          --exec_path "$(pwd)" 
+            --source_tag "${SOURCE_TAG}" \
+            --package-revision "${PACKAGE_REVISION}" \
+            --force_docker "${FORCE_DOCKER}" \
+            --exec_path "${GITHUB_WORKSPACE}"
+          changed_files=$(git status --porcelain | wc -l | tr -d ' ')
+          echo "changed_files=${changed_files}" >> "${GITHUB_OUTPUT}"
+
+      - name: Create or update pull request
+        if: steps.update-docker.outputs.changed_files != '0'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          base: master
+          branch: release/docker-${{ inputs.source_tag }}
+          commit-message: >-
+            Update Docker files for Citus ${{ inputs.source_tag }}
+            (package revision ${{ inputs.package_revision }})
+          title: Update Docker files for Citus ${{ inputs.source_tag }}
+          body: >-
+            Automated Docker image update for Citus `${{ inputs.source_tag }}`
+            (package revision `${{ inputs.package_revision }}`).
+          author: >-
+            ${{
+              inputs.changelog_name != '' && inputs.changelog_email != ''
+              && format('{0} <{1}>', inputs.changelog_name, inputs.changelog_email)
+              || format(
+                '{0} <{1}+{0}@users.noreply.github.com>',
+                github.actor,
+                github.actor_id
+              )
+            }}
