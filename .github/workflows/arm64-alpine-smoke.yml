@@ -7,6 +7,10 @@ on:
         description: "Citus version to build (blank = Dockerfile default)"
         required: false
         default: ""
+      image_digest:
+        description: "Published citusdata/citus sha256 digest to test instead of building (requires version)"
+        required: false
+        default: ""
 
 jobs:
   arm64-alpine-smoke:
@@ -16,6 +20,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Build alpine image (native arm64)
+        if: inputs.image_digest == ''
         env:
           CITUS_VERSION: ${{ inputs.version }}
         run: |
@@ -24,6 +29,17 @@ jobs:
             BUILD_ARGS=(--build-arg "VERSION=${CITUS_VERSION}")
           fi
           docker build -f alpine/Dockerfile "${BUILD_ARGS[@]}" -t citus-smoke:alpine .
+
+      - name: Pull published image by digest (native arm64)
+        if: inputs.image_digest != ''
+        env:
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          CITUS_VERSION: ${{ inputs.version }}
+        run: |
+          [[ "${IMAGE_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "${CITUS_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          docker pull --platform linux/arm64 "citusdata/citus@${IMAGE_DIGEST}"
+          docker tag "citusdata/citus@${IMAGE_DIGEST}" citus-smoke:alpine
 
       - name: Assert image architecture is arm64
         run: |
@@ -48,6 +64,30 @@ jobs:
         run: |
           docker exec citus-smoke psql -U postgres -v ON_ERROR_STOP=1 -c "SELECT citus_version();"
           docker exec citus-smoke psql -U postgres -v ON_ERROR_STOP=1 -c "SELECT extname FROM pg_extension WHERE extname='citus';"
+
+      - name: Verify published extension versions and columnar data
+        if: inputs.image_digest != ''
+        env:
+          CITUS_VERSION: ${{ inputs.version }}
+        run: |
+          product="$(docker exec citus-smoke psql -U postgres -Atc 'SELECT citus_version()')"
+          [[ "${product}" == "Citus ${CITUS_VERSION} "* ]]
+          docker exec -i citus-smoke psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE EXTENSION citus_columnar;
+          SELECT extname, extversion FROM pg_extension WHERE extname IN ('citus', 'citus_columnar') ORDER BY extname;
+          CREATE TABLE columnar_smoke (id int) USING columnar;
+          INSERT INTO columnar_smoke SELECT generate_series(1,100);
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname
+                WHERE e.extname IN ('citus', 'citus_columnar') AND e.extversion = a.default_version) <> 2 THEN
+              RAISE EXCEPTION 'Unexpected extension versions';
+            END IF;
+            IF (SELECT count(*) FROM columnar_smoke) <> 100 OR (SELECT sum(id) FROM columnar_smoke) <> 5050 THEN
+              RAISE EXCEPTION 'Columnar data mismatch';
+            END IF;
+          END $$;
+          SQL
 
       - name: Cleanup
         if: always()
