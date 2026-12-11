@@ -12,6 +12,10 @@ on:
     inputs:
       project_version:
         description: "Version number to be released e.g 10.0.3"
+      package_revision:
+        description: "Positive Citus binary package revision (use 2 for Citus 15.0.0)"
+        required: true
+        default: "1"
       microsoft_email:
         description: "Email to be written on changelogs"
         default: "ihalatci@microsoft.com"
@@ -44,7 +48,7 @@ jobs:
         run: sudo apt-get update && sudo apt install libcurl4-openssl-dev libssl-dev python3-testresources
 
       - name: Clone tools branch
-        run: git clone -b v0.8.41 --depth=1 https://github.com/citusdata/tools.git tools
+        run: git clone -b v0.8.42 --depth=1 https://github.com/citusdata/tools.git tools
 
       - name: Set git name and email
         run: |
@@ -55,9 +59,13 @@ jobs:
         run: export PYTHONPATH="$(pwd)/tools" && python -m pip install -r tools/packaging_automation/requirements.txt
 
       - name: Update docker files
+        env:
+          PACKAGE_REVISION: ${{ inputs.package_revision }}
         run: |
+          [[ "${PACKAGE_REVISION}" =~ ^[1-9][0-9]*$ ]]
           python -m tools.packaging_automation.update_docker \
           --prj_ver ${{ github.event.inputs.project_version }} \
+          --package-revision "${PACKAGE_REVISION}" \
           --gh_token "${GH_TOKEN}" \
           --pipeline \
           --exec_path "$(pwd)" 
