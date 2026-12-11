@@ -1,0 +1,14 @@
+name: Setup citusdata/tools
+description: Install citusdata/tools packaging automation dependencies
+
+outputs:
+  tools_path:
+    description: Path to the checked-out citusdata/tools repository root
+    value: ${{ steps.setup.outputs.tools_path }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      name: Setup citusdata/tools
+      uses: citusdata/tools/.github/actions/setup-tools@v0.8.43
