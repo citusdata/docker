@@ -23,7 +23,6 @@ jobs:
           - postgres_17
           - postgres_18
           - postgres_19
-          - nightly
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -51,3 +50,67 @@ jobs:
           --github_ref "${GITHUB_REF}" \
           --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
           --image_type "${{ matrix.image_type }}"
+
+  # Keep nightly separate so a broken citus main build never blocks release tagging.
+  build_and_publish_nightly:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
+
+      - name: Docker Hub login
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USER_NAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Build and publish nightly image
+        env:
+          DOCKER_BUILD_MULTI_ARCH: ${{ github.ref == 'refs/heads/master' && '1' || '0' }}
+        run: |
+          python -m tools.packaging_automation.publish_docker \
+            --github_ref "${GITHUB_REF}" \
+            --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
+            --image_type nightly
+
+  tag_release:
+    needs: build_and_publish_images
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      should_publish: ${{ steps.release-tag.outputs.should_publish }}
+      tag_name: ${{ steps.release-tag.outputs.tag_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          # Need HEAD^1 so tag_release.py can compare Dockerfile against the parent commit.
+          fetch-depth: 2
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
+
+      - name: Create release tag if missing
+        id: release-tag
+        run: python scripts/tag_release.py
+
+  # Tag pushes made with GITHUB_TOKEN do not trigger on_tag workflows.
+  publish_tagged_images:
+    needs: tag_release
+    if: needs.tag_release.outputs.should_publish == 'true'
+    uses: ./.github/workflows/publish_docker_images_on_tag.yml
+    with:
+      tag_name: ${{ needs.tag_release.outputs.tag_name }}
+      checkout_ref: ${{ github.sha }}
+    secrets: inherit

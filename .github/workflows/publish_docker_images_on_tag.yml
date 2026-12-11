@@ -7,9 +7,27 @@ on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_call:
+    inputs:
+      tag_name:
+        description: "Release tag to build and publish (e.g. v15.1.0)"
+        type: string
+        required: true
+      checkout_ref:
+        description: "Git ref or commit to build from (defaults to the tag)"
+        type: string
+        required: false
+        default: ""
+
 jobs:
   build_and_publish_images:
     runs-on: ubuntu-24.04
+    env:
+      TARGET_REF: >-
+        ${{ inputs.tag_name != '' && format('refs/tags/{0}', inputs.tag_name) || github.ref }}
+      # Reusable workflows inherit the caller's event_name (push), so mark workflow_call.
+      PIPELINE_TRIGGER_TYPE: >-
+        ${{ inputs.tag_name != '' && 'workflow_call' || github.event_name }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,10 +50,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: ${{ github.ref }}
-
-      - name: Track master for release-tag ancestry checks
-        run: git branch --force master origin/master
+          ref: ${{ inputs.checkout_ref || env.TARGET_REF }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -52,8 +67,9 @@ jobs:
       - name: Build and publish docker images
         env:
           DOCKER_BUILD_MULTI_ARCH: "1"
+          IMAGE_TYPE: ${{ matrix.image_type }}
         run: |
-          python -m  tools.packaging_automation.publish_docker \
-          --github_ref "${GITHUB_REF}" \
-          --pipeline_trigger_type "${GITHUB_EVENT_NAME}" \
-          --image_type "${{ matrix.image_type }}"
+          python -m tools.packaging_automation.publish_docker \
+            --github_ref "${TARGET_REF}" \
+            --pipeline_trigger_type "${PIPELINE_TRIGGER_TYPE}" \
+            --image_type "${IMAGE_TYPE}"
