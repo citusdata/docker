@@ -62,7 +62,10 @@ jobs:
         env:
           PACKAGE_REVISION: ${{ inputs.package_revision }}
         run: |
-          [[ "${PACKAGE_REVISION}" =~ ^[1-9][0-9]*$ ]]
+          if [[ ! "${PACKAGE_REVISION}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::package_revision must be a positive integer"
+            exit 1
+          fi
           python -m tools.packaging_automation.update_docker \
           --prj_ver ${{ github.event.inputs.project_version }} \
           --package-revision "${PACKAGE_REVISION}" \
