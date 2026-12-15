@@ -15,7 +15,9 @@ on:
           - nightly
         required: true
       tag_name:
-        description: "Release tag to build (required when trigger_type is tags)"
+        description: >-
+          Git tag in this docker repository, named after the Citus version it ships
+          (for example v15.0.0); required when trigger_type is tags
         type: string
         required: false
         default: ""
