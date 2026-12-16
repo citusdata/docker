@@ -32,3 +32,12 @@ jobs:
           git status --short
           git diff --exit-code
           test -z "$(git status --porcelain)"
+
+      - name: Warn if PR moves a release version backwards
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "${BASE_SHA}"
+          python scripts/warn_version_rollback.py --base-ref FETCH_HEAD

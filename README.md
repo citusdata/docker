@@ -114,6 +114,15 @@ updates, see `citusdata/tools/packaging_automation/docker_release_policy.py`.
 For the full Docker release process, see the
 [Docker release guide][docker-release-guide] in `citusdata/citus`.
 
+### Rolling Back a Release
+
+To roll back a published release, open a reviewed pull request against `master`
+that restores the older version in `pkgvars` and the Dockerfiles. CI warns when
+a pull request moves a Citus version, package revision, or PostgreSQL minor
+version backwards; that warning is expected on a rollback PR and does not fail
+the check. After the PR merges to `master`, the push workflow publishes the
+restored version to Docker Hub.
+
 ## License
 
 The following license information (and associated [LICENSE][license] file) apply _only to the files within **this** repository_. Please consult Citus’s own repository for information regarding its licensing.
