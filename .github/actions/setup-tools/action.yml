@@ -11,4 +11,4 @@ runs:
   steps:
     - id: setup
       name: Setup citusdata/tools
-      uses: citusdata/tools/.github/actions/setup-tools@v0.8.43
+      uses: citusdata/tools/.github/actions/setup-tools@v0.8.44
