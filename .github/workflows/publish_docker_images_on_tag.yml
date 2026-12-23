@@ -22,6 +22,13 @@ on:
 jobs:
   build_and_publish_images:
     runs-on: ubuntu-24.04
+    # One lock per image across all publish workflows, so an older build cannot
+    # overwrite a newer one. queue: max keeps every waiting job; the default would
+    # cancel all but the newest.
+    concurrency:
+      group: docker-hub-publish-${{ matrix.image_type }}
+      cancel-in-progress: false
+      queue: max
     env:
       TARGET_REF: >-
         ${{ inputs.tag_name != '' && format('refs/tags/{0}', inputs.tag_name) || github.ref }}

@@ -14,6 +14,19 @@ on:
 jobs:
   build_and_publish_images:
     runs-on: ubuntu-24.04
+    # One lock per image across all publish workflows, so an older build cannot
+    # overwrite a newer one. queue: max keeps every waiting job; the default would
+    # cancel all but the newest.
+    # Other branches publish nothing, so they get their own group and never wait.
+    concurrency:
+      group: >-
+        ${{
+          github.ref == 'refs/heads/master'
+          && format('docker-hub-publish-{0}', matrix.image_type)
+          || format('docker-build-{0}-{1}', github.run_id, matrix.image_type)
+        }}
+      cancel-in-progress: false
+      queue: max
     strategy:
       fail-fast: false
       matrix:
@@ -54,6 +67,15 @@ jobs:
   # Keep nightly separate so a broken citus main build never blocks release tagging.
   build_and_publish_nightly:
     runs-on: ubuntu-24.04
+    concurrency:
+      group: >-
+        ${{
+          github.ref == 'refs/heads/master'
+          && 'docker-hub-publish-nightly'
+          || format('docker-build-{0}-nightly', github.run_id)
+        }}
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
