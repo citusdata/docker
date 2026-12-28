@@ -1,5 +1,8 @@
 name: ARM64 Alpine Smoke Test
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
     inputs:
