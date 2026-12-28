@@ -116,12 +116,20 @@ For the full Docker release process, see the
 
 ### Rolling Back a Release
 
-To roll back a published release, open a reviewed pull request against `master`
-that restores the older version in `pkgvars` and the Dockerfiles. CI warns when
-a pull request moves a Citus version, package revision, or PostgreSQL minor
-version backwards; that warning is expected on a rollback PR and does not fail
-the check. After the PR merges to `master`, the push workflow publishes the
-restored version to Docker Hub.
+To roll back a Citus release, open a pull request that reverts its release pull
+request. The revert also restores `docker-compose.yml` and `CHANGELOG.md`. After
+it merges to `master`, the push workflow publishes the older version to Docker Hub.
+If the release also changed workflows, as a new major version does, the revert may
+have conflicts to fix by hand.
+
+To roll back only a PostgreSQL minor version, follow the PostgreSQL steps above with
+the older version. This updates the main tags (`latest`, `alpine`, and
+`postgres_<major>`), not the versioned ones. Versioned tags such as `X.Y.Z` keep the
+PostgreSQL minor version they were built with until a new release, package revision,
+or Citus rollback publishes them again.
+
+CI warns when a pull request moves a version backwards. That warning is expected
+on a rollback and does not fail the check.
 
 ## License
 
