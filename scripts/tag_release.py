@@ -132,6 +132,16 @@ def ensure_release_tag(repo_dir: Path, commit_sha: str) -> tuple[bool, str]:
         )
         return False, ""
 
+    # publish_docker builds without pushing when the release tag is not on master.
+    if existing_commit is not None and run_git(
+        repo_dir, "merge-base", "--is-ancestor", existing_commit, commit_sha, check=False
+    ).returncode != 0:
+        raise ValueError(
+            f"Tag {tag_name} points to {existing_commit}, which is not on master, so its "
+            "images cannot be published. If the tag was pushed by mistake, delete it on "
+            "GitHub and re-run the failed job of the newest master run."
+        )
+
     print(
         f"Docker Hub differs from {current_version} (citus-{current_revision}); "
         f"publishing versioned tags for {tag_name} from {commit_sha}."

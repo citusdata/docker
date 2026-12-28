@@ -241,6 +241,39 @@ class TagReleaseTest(unittest.TestCase):
         tagged_commit = run_git_bare(origin, "rev-parse", "refs/tags/v15.1.0^{commit}")
         self.assertEqual(tagged_commit, first_commit)
 
+    def test_tag_outside_master_fails_only_when_images_need_publishing(self) -> None:
+        origin, repo, output_file = self.create_repo()
+        commit_file(repo, "Dockerfile", dockerfile_for("15.0.0"), "Release Citus 15.0.0")
+        run_git(repo, "checkout", "-b", "side-branch")
+        side_commit = commit_file(
+            repo, "Dockerfile", dockerfile_for("15.1.0"), "Bump Citus on a side branch"
+        )
+        create_annotated_tag(repo, "v15.1.0", side_commit)
+        run_git(repo, "checkout", "-")
+        master_commit = commit_file(
+            repo, "Dockerfile", dockerfile_for("15.1.0"), "Bump Citus to 15.1.0"
+        )
+        run_git(repo, "push", "origin", "HEAD", "refs/tags/v15.1.0")
+
+        exit_code, _, stderr, _ = self.run_cli(
+            repo, master_commit, output_file, remote_head=master_commit, drift_result=False
+        )
+        self.assertEqual(exit_code, 0, stderr)
+        self.assertEqual(
+            read_github_output(output_file),
+            {"should_publish": "false", "tag_name": ""},
+        )
+
+        exit_code, _, stderr, _ = self.run_cli(
+            repo, master_commit, output_file, remote_head=master_commit, drift_result=True
+        )
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn(f"Tag v15.1.0 points to {side_commit}", stderr)
+        self.assertIn("not on master", stderr)
+        self.assertFalse(output_file.exists())
+        tagged_commit = run_git_bare(origin, "rev-parse", "refs/tags/v15.1.0^{commit}")
+        self.assertEqual(tagged_commit, side_commit)
+
     def test_prerelease_version_skips_tagging_and_versioned_publish(self) -> None:
         for prerelease_version in ("15.1.0_beta1", "15.1.0-rc1"):
             with self.subTest(version=prerelease_version):

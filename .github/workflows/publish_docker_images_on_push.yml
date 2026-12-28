@@ -116,6 +116,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          # tag_release.py needs the history to check that a release tag is on master.
+          fetch-depth: 0
 
       - name: Setup tools
         uses: ./.github/actions/setup-tools
